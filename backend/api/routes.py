@@ -40,7 +40,7 @@ def command(req: ChatRequest):
     result = handle_command(req.message)
 
     if result:
-        return {"handled": True, **result}
+        return {"handled": True, "response": result}
 
     return {"handled": False}
 

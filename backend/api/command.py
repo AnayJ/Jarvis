@@ -13,7 +13,7 @@ def command(req: ChatRequest):
     if result:
         return {
             "handled": True,
-            **result
+            "response": result
         }
 
     return {

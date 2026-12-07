@@ -479,6 +479,24 @@
 
         try {
           controller = new AbortController();
+          const commandRes = await fetch("http://127.0.0.1:8000/command", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ message: msg }),
+            signal: controller.signal,
+          });
+
+          if (!commandRes.ok) throw new Error(await commandRes.text());
+
+          const commandResult = await commandRes.json();
+          if (commandResult.handled) {
+            typingDiv.remove();
+            const botText = appendBotMessage(messages);
+            botText.textContent = commandResult.response;
+            scrollToBottom();
+            return;
+          }
+
           const res = await fetch("http://127.0.0.1:8000/chat", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -490,16 +508,7 @@
 
           typingDiv.remove();
 
-          const botDiv = document.createElement("div");
-          botDiv.className = "message-row jarvis animate-message";
-          botDiv.innerHTML = `
-            <div class="chat-bubble jarvis-bubble">
-              <p class="chat-text response-text"></p>
-              <span class="chat-time">${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
-            </div>
-          `;
-          messages.appendChild(botDiv);
-          const botText = botDiv.querySelector(".response-text");
+          const botText = appendBotMessage(messages);
 
           const reader = res.body.getReader();
           const decoder = new TextDecoder();
@@ -523,9 +532,32 @@
               </div>
             `;
             messages.appendChild(stopDiv);
+          } else {
+            const errorDiv = document.createElement("div");
+            errorDiv.className = "message-row jarvis animate-message";
+            errorDiv.innerHTML = `
+              <div class="chat-bubble jarvis-bubble">
+                <p class="chat-text"></p>
+              </div>
+            `;
+            errorDiv.querySelector(".chat-text").textContent = `Error: ${error.message}`;
+            messages.appendChild(errorDiv);
           }
         }
         scrollToBottom();
+      }
+
+      function appendBotMessage(messages) {
+        const botDiv = document.createElement("div");
+        botDiv.className = "message-row jarvis animate-message";
+        botDiv.innerHTML = `
+          <div class="chat-bubble jarvis-bubble">
+            <p class="chat-text response-text"></p>
+            <span class="chat-time">${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+          </div>
+        `;
+        messages.appendChild(botDiv);
+        return botDiv.querySelector(".response-text");
       }
 
       function scrollToBottom() {
