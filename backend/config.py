@@ -10,5 +10,5 @@ client = ollama.Client(host=OLLAMA_HOST)
 RENDER_HOOK = "https://api.render.com/deploy/srv-d8f85md9j78s73fuad9g?key=HcWVX542GvY"
 
 
-GITHUB_REPO_URL = "https://github.com/AnayJ/Jarvis-AI-Assistant"
+GITHUB_REPO_URL = "https://github.com/AnayJ/Jarvis"
 VERCEL_URL = "https://fitness-tracker-vb2x.vercel.app"
