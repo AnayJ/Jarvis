@@ -491,7 +491,6 @@
           const commandResult = await commandRes.json();
           if (commandResult.handled) {
             typingDiv.remove();
-            if (commandResult.open_url) window.open(commandResult.open_url, "_blank");
             const botText = appendBotMessage(messages);
             botText.textContent = commandResult.response;
             scrollToBottom();

@@ -1,24 +1,23 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, BackgroundTasks
 
 from backend.models import ChatRequest
-from backend.services.deploy import MARK_42_URL
+from backend.services.deploy import open_mark_42
 from backend.services.handle import handle_command
 
 router = APIRouter()
 
 @router.post("/command")
-def command(req: ChatRequest):
+def command(req: ChatRequest, background_tasks: BackgroundTasks):
 
     result = handle_command(req.message)
 
     if result:
-        response = {
+        if req.message.strip().lower() == "deploy mark 42":
+            background_tasks.add_task(open_mark_42)
+        return {
             "handled": True,
             "response": result
         }
-        if req.message.strip().lower() == "deploy mark 42":
-            response["open_url"] = MARK_42_URL
-        return response
 
     return {
         "handled": False

@@ -1,8 +1,14 @@
+import webbrowser
 import subprocess
 import requests
 from backend.config import *
 
 MARK_42_URL = "https://fitness-tracker-vb2x.vercel.app"
+
+
+def open_mark_42():
+    if not webbrowser.open(MARK_42_URL):
+        raise RuntimeError("Could not open the Mark 42 website")
 
 
 def run_command(cmd):

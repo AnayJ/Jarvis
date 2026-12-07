@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import BackgroundTasks, FastAPI
 from fastapi.middleware.cors import (
     CORSMiddleware,
 )
@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse
 from pathlib import Path
 from backend.services.llm import generate_response
 from backend.services.handle import handle_command
-from backend.services.deploy import MARK_42_URL
+from backend.services.deploy import open_mark_42
 from backend.models import ChatRequest
 
 stopgeneration = False
@@ -36,15 +36,14 @@ def chat(req: ChatRequest):
 
 
 @app.post("/command")
-def command(req: ChatRequest):
+def command(req: ChatRequest, background_tasks: BackgroundTasks):
 
     result = handle_command(req.message)
 
     if result:
-        response = {"handled": True, "response": result}
         if req.message.strip().lower() == "deploy mark 42":
-            response["open_url"] = MARK_42_URL
-        return response
+            background_tasks.add_task(open_mark_42)
+        return {"handled": True, "response": result}
 
     return {"handled": False}
 
