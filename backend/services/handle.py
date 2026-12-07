@@ -1,7 +1,11 @@
-import webbrowser
+import re
 import subprocess
+import webbrowser
+
 import psutil
-from backend.services.deploy import deploy_mark_42
+
+from backend.services.deploy import DeploymentError, deploy_mark_42
+
 
 def list_apps():
     apps = [p.info["name"] for p in psutil.process_iter(["name"])]
@@ -63,10 +67,29 @@ def handle_command(message):
 
         return open_app(target)
 
-    #DEPLOY#
-
-    if msg == "deploy mark 42":
-        return deploy_mark_42()
+    # DEPLOY
+    if re.match(r"^deploy\s+mark\b", msg):
+        match = re.fullmatch(r"deploy\s+mark\s+(\d+)", msg)
+        if not match:
+            return {
+                "success": False,
+                "response": "Specify a valid project mark, such as 42.",
+                "action": None,
+            }
+        if match.group(1) != "42":
+            return {
+                "success": False,
+                "response": f"Project mark {match.group(1)} is not configured for deployment.",
+                "action": None,
+            }
+        try:
+            return deploy_mark_42()
+        except DeploymentError as error:
+            return {
+                "success": False,
+                "response": str(error),
+                "action": None,
+            }
 
     #SEARCH#
 

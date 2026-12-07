@@ -11,4 +11,4 @@ RENDER_HOOK = "https://api.render.com/deploy/srv-d8f85md9j78s73fuad9g?key=HcWVX5
 
 
 GITHUB_REPO_URL = "https://github.com/AnayJ/Jarvis"
-VERCEL_URL = "https://fitness-tracker-vb2x.vercel.app"
+VERCEL_URL = os.getenv("VERCEL_URL", "https://fitness-tracker-vb2x.vercel.app")

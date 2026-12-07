@@ -128,6 +128,8 @@ Phone (same WiFi):
 
 http://YOUR_LOCAL_IP:5500/frontend/index.html
 
+The Jarvis UI uses the same host's port `8000` when served from port `5500` or `5501`, and uses its own origin when served by the backend. For a separately hosted frontend and backend, set the `jarvis-api-base` meta tag in `frontend/UI.html` to the backend's full URL. If `VERCEL_URL` is customized, set `jarvis-deployment-origin` to the same URL's origin so the UI only opens the configured deployment site.
+
 🎮 Usage:
 
 Examples:

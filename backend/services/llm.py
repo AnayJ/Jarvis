@@ -11,7 +11,10 @@ def generate_response(message):
         # Handle custom commands first
         command_result = handle_command(message)
         if command_result:
-            yield command_result
+            if isinstance(command_result, dict):
+                yield command_result["response"]
+            else:
+                yield command_result
             return
 
         # Add user message to memory

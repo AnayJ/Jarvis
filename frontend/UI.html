@@ -3,6 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="jarvis-api-base" content="" />
+    <meta name="jarvis-deployment-origin" content="https://fitness-tracker-vb2x.vercel.app" />
     <title>JARVIS</title>
     <script src="https://cdn.tailwindcss.com"></script>
 
@@ -424,8 +426,48 @@
     </div>
 
     <script>
-      let controller = null;
+      let activeRequest = null;
       let hasStarted = false;
+
+      function getApiBaseUrl() {
+        const configuredBase = document
+          .querySelector('meta[name="jarvis-api-base"]')
+          .content.trim();
+        const defaultBase = ["5500", "5501"].includes(window.location.port)
+          ? `${window.location.protocol}//${window.location.hostname}:8000`
+          : window.location.origin;
+        const baseUrl = new URL(configuredBase || defaultBase);
+
+        if (
+          !["http:", "https:"].includes(baseUrl.protocol) ||
+          !baseUrl.hostname ||
+          baseUrl.username ||
+          baseUrl.password ||
+          baseUrl.search ||
+          baseUrl.hash
+        ) {
+          throw new Error("The Jarvis backend URL is invalid.");
+        }
+
+        return baseUrl.href.replace(/\/+$/, "");
+      }
+
+      function isTrustedDeploymentUrl(value) {
+        try {
+          const url = new URL(value);
+          const configuredOrigin = document
+            .querySelector('meta[name="jarvis-deployment-origin"]')
+            .content.trim();
+          return (
+            url.protocol === "https:" &&
+            !url.username &&
+            !url.password &&
+            url.origin === new URL(configuredOrigin).origin
+          );
+        } catch {
+          return false;
+        }
+      }
 
       function activateChatMode() {
         if (hasStarted) return;
@@ -440,17 +482,15 @@
       }
 
       function stopResponse() {
-        if (controller) {
-          controller.abort();
-          controller = null;
-        }
+        activeRequest?.controller.abort();
       }
 
       async function send(text = null) {
         const input = document.getElementById("input");
+        const sendButton = document.getElementById("sendBtn");
         const messages = document.getElementById("messages");
         const msg = (text || input.value).trim();
-        if (!msg) return;
+        if (!msg || activeRequest) return;
 
         activateChatMode();
 
@@ -477,34 +517,110 @@
         messages.appendChild(typingDiv);
         scrollToBottom();
 
+        const request = {
+          controller: new AbortController(),
+          timedOut: false,
+          typingDiv,
+          deploymentTab: null,
+          deploymentTabNavigated: false,
+        };
+        activeRequest = request;
+        input.disabled = true;
+        sendButton.disabled = true;
+
+        const isDeployCommand = /^deploy\s+mark\b/i.test(msg);
+        if (isDeployCommand) {
+          try {
+            request.deploymentTab = window.open("about:blank", "_blank");
+          } catch {
+            request.deploymentTab = null;
+          }
+        }
+
+        const timeoutMs = isDeployCommand ? 300000 : 120000;
+        const timeoutId = window.setTimeout(() => {
+          request.timedOut = true;
+          request.controller.abort();
+        }, timeoutMs);
+
         try {
-          controller = new AbortController();
-          const commandRes = await fetch("http://127.0.0.1:8000/command", {
+          const apiBaseUrl = getApiBaseUrl();
+          const commandRes = await fetch(`${apiBaseUrl}/command`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ message: msg }),
-            signal: controller.signal,
+            signal: request.controller.signal,
           });
 
-          if (!commandRes.ok) throw new Error(await commandRes.text());
-
+          if (!commandRes.ok) {
+            throw new Error("Jarvis couldn't process the command. Please try again.");
+          }
           const commandResult = await commandRes.json();
+          if (
+            !commandResult ||
+            typeof commandResult.handled !== "boolean" ||
+            typeof commandResult.success !== "boolean"
+          ) {
+            throw new Error("Jarvis received an invalid response. Please try again.");
+          }
+
           if (commandResult.handled) {
             typingDiv.remove();
-            const botText = appendBotMessage(messages);
-            botText.textContent = commandResult.response;
+
+            if (typeof commandResult.response !== "string" || !commandResult.response.trim()) {
+              throw new Error("Jarvis received an invalid command response.");
+            }
+
+            if (commandResult.success && isDeployCommand) {
+              const action = commandResult.action;
+              if (
+                !action ||
+                action.type !== "open_url" ||
+                typeof action.url !== "string" ||
+                !isTrustedDeploymentUrl(action.url)
+              ) {
+                throw new Error("The deployment response is missing a valid URL.");
+              }
+
+              let openedInTab = false;
+              if (request.deploymentTab && !request.deploymentTab.closed) {
+                request.deploymentTab.location.replace(action.url);
+                request.deploymentTabNavigated = true;
+                openedInTab = true;
+              }
+
+              const botText = appendBotMessage(messages);
+              botText.textContent = commandResult.response;
+              if (!openedInTab) appendDeploymentLink(botText, action.url);
+            } else {
+              const botText = appendBotMessage(messages);
+              botText.textContent = commandResult.response;
+              if (request.deploymentTab && !request.deploymentTab.closed) {
+                request.deploymentTab.close();
+              }
+            }
             scrollToBottom();
             return;
           }
 
-          const res = await fetch("http://127.0.0.1:8000/chat", {
+          if (isDeployCommand) {
+            throw new Error("Jarvis did not recognize that deployment command.");
+          }
+
+          if (request.deploymentTab && !request.deploymentTab.closed) {
+            request.deploymentTab.close();
+          }
+
+          const res = await fetch(`${apiBaseUrl}/chat`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ message: msg }),
-            signal: controller.signal,
+            signal: request.controller.signal,
           });
 
-          if (!res.ok) throw new Error(await res.text());
+          if (!res.ok) {
+            throw new Error("Jarvis couldn't generate a reply. Please try again.");
+          }
 
           typingDiv.remove();
 
@@ -519,32 +635,34 @@
             botText.textContent += decoder.decode(value);
             scrollToBottom();
           }
+          botText.textContent += decoder.decode();
         } catch (error) {
-          const typing = document.getElementById("typing");
-          if (typing) typing.remove();
-
-          if (error.name === "AbortError") {
-            const stopDiv = document.createElement("div");
-            stopDiv.className = "message-row jarvis animate-message";
-            stopDiv.innerHTML = `
-              <div class="chat-bubble jarvis-bubble">
-                <p class="chat-text">Operation Aborted</p>
-              </div>
-            `;
-            messages.appendChild(stopDiv);
+          if (request.controller.signal.aborted) {
+            if (request.timedOut) {
+              appendBotMessage(messages).textContent =
+                "The request timed out. Please try again.";
+            } else {
+              appendBotMessage(messages).textContent = "Operation Aborted";
+            }
           } else {
-            const errorDiv = document.createElement("div");
-            errorDiv.className = "message-row jarvis animate-message";
-            errorDiv.innerHTML = `
-              <div class="chat-bubble jarvis-bubble">
-                <p class="chat-text"></p>
-              </div>
-            `;
-            errorDiv.querySelector(".chat-text").textContent = `Error: ${error.message}`;
-            messages.appendChild(errorDiv);
+            appendBotMessage(messages).textContent =
+              error instanceof TypeError
+                ? "Jarvis could not connect to the backend. Check the backend URL and try again."
+                : error.message || "Jarvis couldn't complete the request. Please try again.";
           }
+        } finally {
+          window.clearTimeout(timeoutId);
+          if (request.typingDiv.isConnected) request.typingDiv.remove();
+          if (request.deploymentTab && !request.deploymentTabNavigated && !request.deploymentTab.closed) {
+            request.deploymentTab.close();
+          }
+          if (activeRequest === request) {
+            activeRequest = null;
+            input.disabled = false;
+            sendButton.disabled = false;
+          }
+          scrollToBottom();
         }
-        scrollToBottom();
       }
 
       function appendBotMessage(messages) {
@@ -558,6 +676,16 @@
         `;
         messages.appendChild(botDiv);
         return botDiv.querySelector(".response-text");
+      }
+
+      function appendDeploymentLink(botText, url) {
+        const link = document.createElement("a");
+        link.href = url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = url;
+        link.className = "block underline break-all mt-2";
+        botText.append(document.createElement("br"), link);
       }
 
       function scrollToBottom() {
