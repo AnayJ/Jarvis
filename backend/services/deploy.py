@@ -31,4 +31,4 @@ def deploy_mark_42():
 
     trigger_render()
 
-    return "Mark 42 Deployed, All Systems Online Sir."
+    return "Mark 42 deployed. All systems online sir."
