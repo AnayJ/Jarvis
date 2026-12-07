@@ -1,7 +1,10 @@
-import webbrowser
 import subprocess
 import requests
 from backend.config import *
+
+MARK_42_URL = "https://fitness-tracker-vb2x.vercel.app"
+
+
 def run_command(cmd):
     result = subprocess.run(cmd, shell=True, capture_output=True, text=True)
     return result.stdout + result.stderr
@@ -21,7 +24,5 @@ def deploy_mark_42():
     run_command("git push origin main")
 
     trigger_render()
-
-    webbrowser.open("https://fitness-tracker-vb2x.vercel.app")
 
     return "Mark 42 Deployed, All Systems Online Sir."

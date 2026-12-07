@@ -7,6 +7,7 @@ from fastapi.responses import FileResponse
 from pathlib import Path
 from backend.services.llm import generate_response
 from backend.services.handle import handle_command
+from backend.services.deploy import MARK_42_URL
 from backend.models import ChatRequest
 
 stopgeneration = False
@@ -40,7 +41,10 @@ def command(req: ChatRequest):
     result = handle_command(req.message)
 
     if result:
-        return {"handled": True, "response": result}
+        response = {"handled": True, "response": result}
+        if req.message.strip().lower() == "deploy mark 42":
+            response["open_url"] = MARK_42_URL
+        return response
 
     return {"handled": False}
 
